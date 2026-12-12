@@ -34,7 +34,7 @@ kotlin {
   ).forEach {
     it.binaries.framework {
       baseName = xcframeworkName
-      binaryOption("bundleId", "com.atlassian.prosemirror.$xcframeworkName")
+      binaryOption("bundleId", "io.github.maxi937.prosemirror.$xcframeworkName")
       xcf.add(this)
       isStatic = true
     }

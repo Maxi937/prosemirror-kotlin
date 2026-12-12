@@ -18,20 +18,3 @@ jobs:
         # Disable ios simulator tests for some modules for now because they are flaky
       - name: Build with Gradle
         run: ./gradlew build -x :history:iosSimulatorArm64Test -x :transform:iosSimulatorArm64Test --no-configuration-cache
-
-        # Populates ARTIFACTORY_USERNAME and ARTIFACTORY_API_KEY with
-        # temporary username/password for publishing to packages.atlassian.com
-      - name: Get publish token
-        id: publish-token
-        if: github.ref == 'refs/heads/release'
-        uses: atlassian-labs/artifact-publish-token@v1.0.1
-        with:
-          output-modes: environment
-
-      # Publishes to Artifactory only on push to the "release" branch.
-      - name: "Publish"
-        env:
-          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
-          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
-        if: github.ref == 'refs/heads/release'
-        run: chmod 755 gradlew && ./gradlew artifactoryPublish

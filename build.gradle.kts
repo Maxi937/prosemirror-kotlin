@@ -1,6 +1,8 @@
 import java.io.FileInputStream
 import java.net.URL
 import java.util.Properties
+import org.gradle.api.publish.PublishingExtension
+import org.gradle.api.publish.maven.MavenPublication
 
 plugins {
   alias(libs.plugins.kotlinMultiplatform).apply(false)
@@ -8,17 +10,10 @@ plugins {
   alias(libs.plugins.kotlin.serialization)
   alias(libs.plugins.ktlint)
   alias(libs.plugins.dokka)
-  id("maven-publish")
-  id("signing")
 }
 
 repositories {
   mavenCentral()
-}
-
-java {
-  withSourcesJar()
-  withJavadocJar()
 }
 
 dependencies {
@@ -28,35 +23,33 @@ dependencies {
 val versionProperties = Properties()
 versionProperties.load(FileInputStream("$projectDir/version.properties"))
 
+// GitHub Packages rejects re-publishing an existing version, so CI passes -PpublishVersion=<base>-<sha>
+// to give every build a unique version. Locally this falls back to version.properties.
+val publishVersion = providers.gradleProperty("publishVersion")
+  .getOrElse(versionProperties["projectVersion"] as String)
+
+// GitHub Packages exposes a Maven endpoint per repository, so the owner/repo below select which
+// repository hosts the artifacts. Override them in ~/.gradle/gradle.properties (github.owner /
+// github.repo) or the GITHUB_OWNER / GITHUB_REPO environment variables to publish from a fork.
+val githubOwner = providers.gradleProperty("github.owner")
+  .orElse(providers.environmentVariable("GITHUB_OWNER"))
+  .getOrElse("Maxi937")
+val githubRepo = providers.gradleProperty("github.repo")
+  .orElse(providers.environmentVariable("GITHUB_REPO"))
+  .getOrElse("prosemirror-kotlin")
+
+// Every module publishes under a single group, so consumers depend on
+// io.github.maxi937.prosemirror:<module> and Gradle picks the target variant from the module metadata.
 allprojects {
-  group = "com.atlassian.prosemirror"
-  version = versionProperties["projectVersion"] as String
+  group = "io.github.maxi937.prosemirror"
+  version = publishVersion
 }
 
 subprojects {
   apply(plugin = "maven-publish")
-  apply(plugin = "signing")
   apply(plugin = "org.jetbrains.dokka") // TODO: use alias
 
-  plugins.withId("maven-publish") {
-    // Register an empty javadoc jar for Maven Central compliance
-    val emptyJavadocJar by tasks.registering(Jar::class) {
-      archiveClassifier.set("javadoc")
-      // No content needed
-    }
-
-    afterEvaluate {
-      publishing {
-        publications.withType<MavenPublication>().configureEach {
-          if (name == "jvm") {
-            artifact(tasks.named("emptyJavadocJar"))
-          }
-        }
-      }
-    }
-  }
-
-  val srcUrl = "https://github.com/atlassian-labs/prosemirror-kotlin/tree/main/${project.name}/"
+  val srcUrl = "https://github.com/$githubOwner/$githubRepo/tree/main/${project.name}/"
   afterEvaluate { // afterEvaluate so that project.ext values will be available
     project.tasks.dokkaHtml {
       dokkaSourceSets {
@@ -101,36 +94,22 @@ subprojects {
       }
     }
 
-    publishing {
-      publications {
-        publications.withType<MavenPublication> {
-          pom {
-            name.set(project.name)
-            description.set(project.ext.get("pomDescription") as String)
-            url.set(srcUrl)
+    configure<PublishingExtension> {
+      publications.withType<MavenPublication> {
+        pom {
+          name.set(project.name)
+          description.set(project.ext.get("pomDescription") as String)
+          url.set(srcUrl)
 
-            scm {
-              connection.set("git@github.com:atlassian-labs/prosemirror-kotlin.git")
-              url.set("https://github.com/atlassian-labs/prosemirror-kotlin.git")
-            }
-            developers {
-              developer {
-                id.set("dmarques")
-                name.set("Douglas Marques")
-                email.set("dmarques@atlassian.com")
-              }
-              developer {
-                id.set("achernykh")
-                name.set("Aleksei Chernykh")
-                email.set("achernykh@atlassian.com")
-              }
-            }
-            licenses {
-              license {
-                name.set("Apache License 2.0")
-                url.set("https://www.apache.org/licenses/LICENSE-2.0")
-                distribution.set("repo")
-              }
+          scm {
+            connection.set("git@github.com:$githubOwner/$githubRepo.git")
+            url.set("https://github.com/$githubOwner/$githubRepo.git")
+          }
+          licenses {
+            license {
+              name.set("Apache License 2.0")
+              url.set("https://www.apache.org/licenses/LICENSE-2.0")
+              distribution.set("repo")
             }
           }
         }
@@ -138,22 +117,18 @@ subprojects {
 
       repositories {
         maven {
-          url = uri("https://packages.atlassian.com/maven-central")
+          name = "GitHubPackages"
+          url = uri("https://maven.pkg.github.com/$githubOwner/$githubRepo")
           credentials {
-            username = System.getenv("ARTIFACTORY_USERNAME")
-            password = System.getenv("ARTIFACTORY_API_KEY")
+            // CI injects GITHUB_ACTOR + GITHUB_TOKEN; locally set github.username / github.token in
+            // ~/.gradle/gradle.properties. GitHub Packages requires auth even to read public packages.
+            username = (project.findProperty("github.username") as String?)
+              ?: System.getenv("GITHUB_ACTOR")
+            password = (project.findProperty("github.token") as String?)
+              ?: System.getenv("GITHUB_TOKEN")
           }
         }
       }
-    }
-
-    signing {
-      setRequired { System.getenv("SIGNING_KEY") == "" } // only sign if the key is available (usually on CI)
-      useInMemoryPgpKeys(
-        System.getenv("SIGNING_KEY"),
-        System.getenv("SIGNING_PASSWORD"),
-      )
-      sign(publishing.publications)
     }
   }
 }
