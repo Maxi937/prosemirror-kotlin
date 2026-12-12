@@ -11,18 +11,11 @@ kotlin {
     browser()
   }
 
-//  @OptIn(ExperimentalWasmDsl::class)
-//  wasmJs {
-//    browser()
-//  }
-
-  // Java
-  jvm {
-    withJava()
-    testRuns["test"].executionTask.configure {
-      useJUnitPlatform()
-    }
+  @OptIn(ExperimentalWasmDsl::class)
+  wasmJs {
+    browser()
   }
+
   // Java
   jvm {
     withJava()
