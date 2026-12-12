@@ -3,6 +3,7 @@ package com.atlassian.prosemirror.testbuilder
 import com.atlassian.prosemirror.model.Attrs
 import com.atlassian.prosemirror.model.Mark
 import com.atlassian.prosemirror.model.Node
+import com.atlassian.prosemirror.model.NodeId
 import com.atlassian.prosemirror.model.NodeType
 import com.atlassian.prosemirror.model.Schema
 import com.atlassian.prosemirror.model.SchemaSpec
@@ -23,7 +24,10 @@ abstract class NodeBuildCompanion<T : NodeBuilder<T>>(
 ) {
 
     private val tags = mutableMapOf<String, Int>()
-    private val tagsByNode = mutableMapOf<Node, Map<String, Int>>()
+
+    // Keyed by NodeId rather than Node: Node.equals is content-based but Node does not override
+    // hashCode, so using Node as a map key is unreliable (it can miss/overwrite equal-content docs).
+    private val tagsByNode = mutableMapOf<NodeId, Map<String, Int>>()
     open val checked = true
 
     fun clean() {
@@ -34,11 +38,11 @@ abstract class NodeBuildCompanion<T : NodeBuilder<T>>(
 
     fun pos(tag: String) = tags[tag]
 
-    fun pos(node: Node, tag: String) = tagsByNode[node]!![tag]
+    fun pos(node: Node, tag: String) = tagsByNode[node.nodeId]?.get(tag)
 
     fun tags() = tags.keys.toList()
 
-    fun tags(node: Node) = tagsByNode[node]?.keys?.toList() ?: emptyList()
+    fun tags(node: Node) = tagsByNode[node.nodeId]?.keys?.toList() ?: emptyList()
 
     abstract fun create(): NodeBuilder<T>
 
@@ -62,7 +66,7 @@ abstract class NodeBuildCompanion<T : NodeBuilder<T>>(
         // don't check here, to allow for empty doc
         val res = node("doc", false, func)
         tags.putAll(currentNodeTags)
-        tagsByNode[res] = currentNodeTags.toMap()
+        tagsByNode[res.nodeId] = currentNodeTags.toMap()
         return res
     }
 
