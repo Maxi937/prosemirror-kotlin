@@ -3,7 +3,7 @@
 assertk = "0.28.1"
 atomicfu = "0.31.0"
 dokkaPlugin = "2.0.0"
-kotlin = "2.5.0"
+kotlin = "2.4.21"
 kotlinDatetime = "0.8.0"
 kotlinxJson = "1.10.0"
 ktlintPlugin = "12.1.1"
