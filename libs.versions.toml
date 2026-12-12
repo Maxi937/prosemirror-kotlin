@@ -2,13 +2,13 @@
 
 assertk = "0.28.1"
 atomicfu = "0.31.0"
-dokkaPlugin = "1.9.20"
-kotlin = "2.3.0"
-kotlinDatetime = "0.6.1"
-kotlinxJson = "1.6.3"
+dokkaPlugin = "2.0.0"
+kotlin = "2.5.0"
+kotlinDatetime = "0.8.0"
+kotlinxJson = "1.10.0"
 ktlintPlugin = "12.1.1"
 ksoup="0.2.0"
-statelyConcurrency = "2.0.0"
+statelyConcurrency = "2.1.0"
 
 [libraries]
 # kotlin

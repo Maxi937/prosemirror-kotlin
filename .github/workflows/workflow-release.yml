@@ -1,0 +1,40 @@
+name: Workflow - Release
+
+on:
+    push:
+        branches:
+            - main
+    workflow_dispatch:
+
+permissions:
+    contents: write
+    pull-requests: write
+    packages: write
+
+jobs:
+    is-release:
+        runs-on: ubuntu-latest
+        if: ${{ !startsWith(github.event.head_commit.message, 'chore') }}
+        steps:
+            -   name: Gate check
+                run: echo "Is Release"
+
+    call-jvm-tests:
+        needs: is-release
+        uses: ./.github/workflows/jvm-tests.yml
+        secrets: inherit
+
+    call-js-tests:
+        needs: is-release
+        uses: ./.github/workflows/js-tests.yml
+        secrets: inherit
+
+    call-publish-packages:
+        needs: [ call-jvm-tests, call-js-tests ]
+        uses: ./.github/workflows/publish-packages.yml
+        secrets: inherit
+
+    call-generate-release-notes:
+        needs: call-publish-packages
+        uses: ./.github/workflows/generate-release-notes.yml
+        secrets: inherit

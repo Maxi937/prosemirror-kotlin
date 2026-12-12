@@ -190,7 +190,7 @@ open class Transform(
         step(RemoveNodeMarkStep(pos, mark))
     }
 
-    fun removeNodeMark(pos: Int, mark: MarkType) = this.apply {
+    fun removeNodeMark(pos: Int, mark: MarkType): Transform = this.apply {
         val node = doc.nodeAt(pos) ?: throw RangeError("No node at position $pos")
         val mark = mark.isInSet(node.marks) ?: return this
         step(RemoveNodeMarkStep(pos, mark))
