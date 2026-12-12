@@ -9,7 +9,6 @@ on:
 
 permissions:
     contents: read
-    packages: write
 
 jobs:
     call-jvm-tests:
@@ -18,10 +17,4 @@ jobs:
 
     call-js-tests:
         uses: ./.github/workflows/js-tests.yml
-        secrets: inherit
-
-    # Every PR publishes a <version>-<sha> build so it can be consumed/tested before merge.
-    call-publish-packages:
-        needs: [ call-jvm-tests, call-js-tests ]
-        uses: ./.github/workflows/publish-packages.yml
         secrets: inherit

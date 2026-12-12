@@ -4,15 +4,15 @@ on:
     workflow_dispatch:
         inputs:
             version:
-                description: Explicit version (defaults to <version.properties>-<short-sha>)
+                description: Version to publish (e.g. 1.2.3)
                 type: string
-                required: false
+                required: true
     workflow_call:
         inputs:
             version:
-                description: Explicit version (defaults to <version.properties>-<short-sha>)
+                description: Version to publish, supplied by release-please
                 type: string
-                required: false
+                required: true
 
 jobs:
     publish:
@@ -33,20 +33,11 @@ jobs:
             -   name: Grant execute permission for gradlew
                 run: chmod +x gradlew
 
-            # GitHub Packages rejects re-publishing an existing version, so append the short commit
-            # SHA to version.properties to make every run's <base>-<sha> coordinate unique.
-            -   name: Compute version
-                id: version
-                run: |
-                    if [ -n "${{ inputs.version }}" ]; then
-                      echo "value=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
-                    else
-                      echo "value=$(sed -n 's/^projectVersion=//p' version.properties)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-                    fi
-
             # macOS is required because the Kotlin Multiplatform build compiles the iOS klibs.
+            # GitHub Packages rejects re-publishing an existing version, so we only publish versions
+            # computed by release-please (one immutable coordinate per release).
             -   name: Publish to GitHub Packages
                 env:
                     GITHUB_ACTOR: ${{ github.actor }}
                     GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-                run: ./gradlew publishAllPublicationsToGitHubPackagesRepository -PpublishVersion=${{ steps.version.outputs.value }} --no-configuration-cache --stacktrace
+                run: ./gradlew publishAllPublicationsToGitHubPackagesRepository -PpublishVersion=${{ inputs.version }} --no-configuration-cache --stacktrace
