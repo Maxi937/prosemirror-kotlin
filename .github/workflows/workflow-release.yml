@@ -8,33 +8,42 @@ on:
 
 permissions:
     contents: write
+    issues: write
     pull-requests: write
     packages: write
 
 jobs:
-    is-release:
+    # Release Please reads the Conventional Commits (feat, fix, breaking changes) and maintains a
+    # release PR. When that PR is merged it tags the commit and creates a GitHub Release, exposing
+    # the computed semver via outputs. It must run first so the version is known before publishing.
+    release-please:
         runs-on: ubuntu-latest
-        if: ${{ !startsWith(github.event.head_commit.message, 'chore') }}
+        outputs:
+            release_created: ${{ steps.release.outputs.release_created }}
+            version: ${{ steps.release.outputs.version }}
         steps:
-            -   name: Gate check
-                run: echo "Is Release"
+            -   uses: googleapis/release-please-action@v4
+                id: release
+                with:
+                    config-file: release-please-config.json
+                    manifest-file: .release-please-manifest.json
 
     call-jvm-tests:
-        needs: is-release
+        needs: release-please
         uses: ./.github/workflows/jvm-tests.yml
         secrets: inherit
 
     call-js-tests:
-        needs: is-release
+        needs: release-please
         uses: ./.github/workflows/js-tests.yml
         secrets: inherit
 
+    # Only publish when Release Please actually cut a release (i.e. a release PR was merged). The
+    # version comes straight from Release Please, so it always matches the GitHub tag/release.
     call-publish-packages:
-        needs: [ call-jvm-tests, call-js-tests ]
+        needs: [ release-please, call-jvm-tests, call-js-tests ]
+        if: ${{ needs.release-please.outputs.release_created == 'true' }}
         uses: ./.github/workflows/publish-packages.yml
-        secrets: inherit
-
-    call-generate-release-notes:
-        needs: call-publish-packages
-        uses: ./.github/workflows/generate-release-notes.yml
+        with:
+            version: ${{ needs.release-please.outputs.version }}
         secrets: inherit
